@@ -3,19 +3,42 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ApiError, friendlyMessage } from '@/api/errors';
+import type { OtpRequest } from '@/api/schemas';
 import { useAuth } from '@/auth/auth-provider';
+import { OtpEntry } from '@/components/otp-entry';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/config/constants';
 import { colors, spacing } from '@/theme';
 
-/** "I already have an account": sign in with user ID (email, mobile or employee ID) + password. */
+/** Existing users can sign in with a server-sent SMS code or their existing password. */
 export default function SignInScreen() {
-  const { signIn } = useAuth();
+  const { signIn, requestLoginOtp, signInWithOtp } = useAuth();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [otpRequest, setOtpRequest] = useState<OtpRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  async function sendCode() {
+    if (!userId.trim()) {
+      setError('Enter your email, mobile number or employee ID first.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      setOtpRequest(await requestLoginOtp(userId));
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.code === 'LOGIN_LOCKED'
+          ? 'Too many attempts. Please try again later.'
+          : friendlyMessage(e),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function submit() {
     if (!userId.trim() || !password) {
@@ -58,41 +81,66 @@ export default function SignInScreen() {
         autoCorrect={false}
         autoComplete="username"
         textContentType="username"
-        editable={!submitting}
+        editable={!submitting && !otpRequest}
       />
-      <TextField
-        testID="signin-password"
-        label="Password"
-        placeholder="Your password"
-        value={password}
-        onChangeText={(t) => {
-          setPassword(t);
-          if (error) setError(null);
-        }}
-        secureTextEntry={!showPassword}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        textContentType="password"
-        returnKeyType="go"
-        onSubmitEditing={() => void submit()}
-        editable={!submitting}
-      />
-      <Button
-        compact
-        variant="ghost"
-        label={showPassword ? 'Hide password' : 'Show password'}
-        onPress={() => setShowPassword((v) => !v)}
-        style={styles.toggle}
-      />
+      {otpRequest ? (
+        <OtpEntry
+          destination="the mobile number linked to your account"
+          initial={otpRequest}
+          onVerify={signInWithOtp}
+          onResend={() => requestLoginOtp(userId)}
+          onChangeDestination={() => {
+            setOtpRequest(null);
+            setError(null);
+          }}
+          changeLabel="Use a different sign-in method"
+        />
+      ) : (
+        <>
+          <Button
+            testID="signin-send-code"
+            label="Sign in with a code"
+            onPress={() => void sendCode()}
+            loading={submitting}
+          />
+          <AppText variant="caption" color={colors.textMuted} align="center">
+            Or sign in with your password
+          </AppText>
+          <TextField
+            testID="signin-password"
+            label="Password"
+            placeholder="Your password"
+            value={password}
+            onChangeText={(t) => {
+              setPassword(t);
+              if (error) setError(null);
+            }}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={() => void submit()}
+            editable={!submitting}
+          />
+          <Button
+            compact
+            variant="ghost"
+            label={showPassword ? 'Hide password' : 'Show password'}
+            onPress={() => setShowPassword((v) => !v)}
+            style={styles.toggle}
+          />
 
-      {error ? (
-        <AppText testID="signin-error" color={colors.danger} accessibilityLiveRegion="assertive">
-          {error}
-        </AppText>
-      ) : null}
+          {error ? (
+            <AppText testID="signin-error" color={colors.danger} accessibilityLiveRegion="assertive">
+              {error}
+            </AppText>
+          ) : null}
 
-      <Button testID="signin-submit" label="Sign in" onPress={() => void submit()} loading={submitting} />
+          <Button testID="signin-submit" label="Sign in" onPress={() => void submit()} loading={submitting} />
+        </>
+      )}
 
       <Card tone="soft">
         <AppText variant="bodyStrong">New to CecureUs?</AppText>
@@ -109,9 +157,11 @@ export default function SignInScreen() {
         />
       </Card>
 
-      <AppText variant="caption" color={colors.textMuted} align="center">
-        Forgot your password? Email {SUPPORT_EMAIL} and our team will help you reset it.
-      </AppText>
+      {!otpRequest ? (
+        <AppText variant="caption" color={colors.textMuted} align="center">
+          Forgot your password? Email {SUPPORT_EMAIL} and our team will help you reset it.
+        </AppText>
+      ) : null}
     </Screen>
   );
 }

@@ -74,6 +74,19 @@ OTP issue time, attempt counts, registration tokens and login-failure counters a
 
 ### Sign in
 
+Existing accounts may sign in with a one-time SMS code. The server resolves the submitted user ID to an
+active account and sends a fresh code to that account's saved mobile number; it must never return the code
+or a raw OTP database value to the app.
+
+1. `POST /auth/login/otp/request` — `{ "userId": "<email | mobile | employee ID>" }`
+   → `{ "requestId", "expiresInSeconds": 600, "resendAfterSeconds": 60 }`.
+   The response must not reveal whether a user ID exists. Send only to the verified mobile already on file.
+2. `POST /auth/login/otp/verify` — `{ "requestId", "otp" }` → AuthSession.
+   Enforce expiry, single use, resend cooldown, per-account/IP rate limits and a five-attempt lockout.
+   Never accept an account ID or destination from the verify request; bind the request ID to the account server-side.
+
+The existing password sign-in endpoint remains available for backwards compatibility during rollout:
+
 `POST /auth/login` — `{ "userId": "<email | mobile | employee ID>", "password" }` → AuthSession.
 - Wrong user ID **or** wrong password → the same `422 INVALID_CREDENTIALS` "Incorrect user ID or password."
   (never reveal which accounts exist).

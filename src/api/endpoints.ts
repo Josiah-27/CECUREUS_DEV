@@ -37,6 +37,21 @@ export function createEndpoints(client: ApiClient) {
           auth: false,
           body: { userId, password },
         }),
+      /** Request a server-generated SMS code for an existing account. */
+      loginOtp: {
+        request: (userId: string) =>
+          client.request('auth/login/otp/request', otpRequestSchema, {
+            method: 'POST',
+            auth: false,
+            body: { userId },
+          }),
+        verify: (requestId: string, otp: string) =>
+          client.request('auth/login/otp/verify', authSessionSchema, {
+            method: 'POST',
+            auth: false,
+            body: { requestId, otp },
+          }),
+      },
       logout: () => client.request('auth/logout', okSchema, { method: 'POST' }),
       register: {
         requestEmailOtp: (email: string, userType: UserType) =>

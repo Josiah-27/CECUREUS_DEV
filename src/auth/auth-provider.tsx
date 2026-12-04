@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { setUnauthorizedHandler } from '@/api';
-import type { AuthSession, RegistrationDetails, User } from '@/api/schemas';
+import type { AuthSession, OtpRequest, RegistrationDetails, User } from '@/api/schemas';
 import { useApi } from '@/providers/api-provider';
 
 import { sessionStore } from './session-store';
@@ -15,6 +15,10 @@ type AuthContextValue = {
   sessionExpired: boolean;
   /** Sign in with a user ID (email, mobile or employee ID) and password. */
   signIn: (userId: string, password: string) => Promise<void>;
+  /** Request a sign-in code for an existing account; the server sends it to the saved mobile number. */
+  requestLoginOtp: (userId: string) => Promise<OtpRequest>;
+  /** Complete sign-in only after the server verifies the submitted code. */
+  signInWithOtp: (requestId: string, otp: string) => Promise<void>;
   /** Final sign-up step (after email + mobile OTP verification); signs the new user in. */
   completeRegistration: (registrationToken: string, details: RegistrationDetails) => Promise<void>;
   updateUser: (user: User) => Promise<void>;
@@ -66,6 +70,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [api, startSession],
   );
 
+  const requestLoginOtp = useCallback(
+    (userId: string) => api.auth.loginOtp.request(userId.trim()),
+    [api],
+  );
+
+  const signInWithOtp = useCallback(
+    async (requestId: string, otp: string) => startSession(await api.auth.loginOtp.verify(requestId, otp)),
+    [api, startSession],
+  );
+
   const completeRegistration = useCallback(
     async (registrationToken: string, details: RegistrationDetails) =>
       startSession(await api.auth.register.complete(registrationToken, details)),
@@ -88,8 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [api, clearLocal]);
 
   const value = useMemo(
-    () => ({ status, user, sessionExpired, signIn, completeRegistration, updateUser, signOut }),
-    [status, user, sessionExpired, signIn, completeRegistration, updateUser, signOut],
+    () => ({ status, user, sessionExpired, signIn, requestLoginOtp, signInWithOtp, completeRegistration, updateUser, signOut }),
+    [status, user, sessionExpired, signIn, requestLoginOtp, signInWithOtp, completeRegistration, updateUser, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

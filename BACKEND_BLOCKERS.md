@@ -8,7 +8,7 @@ real CecureUs backend.** Mock-tested ≠ production-ready.
 |----|---------|---------|-----------------|
 | B-00 | **Security** | Public `/api/{table}` endpoint leaks counsellor password hashes, OTPs, bank & PAN data | **YES — fix immediately** |
 | B-01 | All | Mobile API base URL, auth scheme and confirmation of the contract | **YES** |
-| B-02 | Sign-up / sign-in | Registration (email OTP → mobile OTP → details) and password login endpoints | **YES** |
+| B-02 | Sign-up / sign-in | Registration endpoints plus password and SMS OTP sign-in endpoints | **YES** |
 | B-03 | Login | Corporate eligibility rules (domain / employee list / company status) | **YES** |
 | B-04 | Counsellors | Sanitised counsellor list/detail endpoints | **YES** |
 | B-05 | Calendar | Availability endpoint (slots computed server-side) | **YES** |
@@ -24,6 +24,7 @@ real CecureUs backend.** Mock-tested ≠ production-ready.
 | B-15 | Legal | Privacy policy & terms URLs, data deletion web page | **YES** (Play policy) |
 | B-16 | Accounts | Confirm meaning of `employee_list.emp_role` and existing password hashing | **YES** |
 | B-17 | Accounts | Password reset (forgot password) flow | No (support email for now) |
+| B-18 | Login | Existing-account OTP request and verification endpoints (`auth/login/otp/request`, `auth/login/otp/verify`) | **YES for OTP sign-in** |
 
 ---
 

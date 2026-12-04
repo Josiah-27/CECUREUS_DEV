@@ -107,7 +107,7 @@ function blankRow(emp_id: number, now: number): EmployeeRow {
 type OtpMeta = {
   requestId: string;
   empId: number;
-  channel: 'email' | 'phone';
+  channel: 'email' | 'phone' | 'login';
   target: string;
   issuedAt: number;
   attempts: number;
@@ -403,7 +403,24 @@ export function createMockServer(opts: MockServerOptions = {}) {
       return ok(openSession(row), 201);
     }
 
-    // ---- Sign in: user ID = email, mobile number or employee ID ----
+    // ---- Existing account sign-in by a fresh server-side SMS code ----
+    if (method === 'POST' && path === 'auth/login/otp/request') {
+      const row = findLoginRow(String(body?.userId ?? ''));
+      if (!row || !row.emp_mobile) {
+        // Keep the request response shape the same to avoid exposing whether an account exists.
+        const requestId = `otp-unknown-${++state.seq}`;
+        state.otps.set(requestId, { requestId, empId: -1, channel: 'login', target: '', issuedAt: now(), attempts: 0 });
+        return ok({ requestId, expiresInSeconds: OTP_TTL_MS / 1000, resendAfterSeconds: OTP_RESEND_MS / 1000 });
+      }
+      return issueOtp(row, 'login', row.emp_mobile);
+    }
+    if (method === 'POST' && path === 'auth/login/otp/verify') {
+      const result = checkOtp(body?.requestId, body?.otp, 'login');
+      if (result.error) return result.error;
+      return ok(openSession(result.row));
+    }
+
+    // ---- Password sign-in retained for accounts already using it ----
     if (method === 'POST' && path === 'auth/login') {
       const userId = String(body?.userId ?? '').trim();
       const key = userId.toLowerCase();
