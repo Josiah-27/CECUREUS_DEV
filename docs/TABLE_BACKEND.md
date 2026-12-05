@@ -56,25 +56,12 @@ Numbers that are not in the table, or not active, never get an SMS.
 - **Retries:** if the network drops after booking, the retry finds the same booking instead of creating a second one.
 - **Double booking:** if two people book the same slot at the same moment, the earlier row is kept and the later one is cancelled automatically. This is needed because the table has no transactions.
 
-### SMS Integra
-For sign-in, the app reads the stored code and sends it through SMS Integra. For a new sign-up, the app first writes a generated code to a pending employee row, reads it back, and sends that value. Set `EXPO_PUBLIC_SMS_URL_TEMPLATE` to:
+### SMS Integra — release setup is blocked
+The supplied SMSIntegra URL uses plain HTTP and puts the account credentials in query parameters. Do not call it from the Android app: network traffic and every `EXPO_PUBLIC_*` value can be inspected, and the credentials could be used to send messages on the account. The app now refuses a direct SMS gateway URL in preview and production builds. It also fails closed when SMS is not configured; it no longer prints OTPs to the Metro console.
 
-```
-https://www.smsintegra.com/api/smsapi.aspx?uid=UID&pwd=PWD&mobile={mobile91}&msg={message}&sid=SID&type=0&dtTimeNow={date}&entityid=ENTITYID&tempid=TEMPID
-```
+The DLT message text to use on the server is: `Use {otp} as one time password (OTP) to login to your CecureUs EAP portal. Valid for 10 minutes.` The sender ID, entity ID and template ID belong in server-side environment variables only. Do not commit them or add them to `.env` / EAS public variables.
 
-Replace `UID`, `PWD`, `SID`, `ENTITYID` and `TEMPID` with the account's values. Leave the placeholders as they are:
-- `{mobile}`: 10 digits
-- `{mobile91}`: 91 followed by the 10 digits
-- `{message}`: the text, URL-encoded
-- `{otp}`: the code on its own
-- `{date}`: the current date and time in IST
-
-`EXPO_PUBLIC_SMS_MESSAGE` must match the DLT-approved template for that `tempid` exactly, with `{otp}` where the code goes.
-
-SMS Integra answers "200 OK" even when it refuses a message (for example `91 - Invalid Template ID`). The app reads the reply and treats those as failures, so the user sees "could not send the code" instead of waiting for an SMS that never comes.
-
-In development, if no URL is set, the code is printed in the Metro terminal instead.
+To enable release OTP SMS, CecureUs must provide an HTTPS server-side relay that keeps the SMSIntegra credentials private, enforces per-number and per-device rate limits, and reports provider rejection as a failure. The app currently has no such relay URL, so SMS OTP login and signup are intentionally unavailable in preview/production. Keep `EXPO_PUBLIC_SMS_URL_TEMPLATE` empty. Once the relay exists, configure the app to call it and send through SMSIntegra from that server.
 
 ## Protections built into the app
 
@@ -114,11 +101,11 @@ These come from using a public table API directly from the app. **No app code ca
 
 1. **The table API has no login.** Anyone who has the URL can read all employee rows, including `emp_password` and `emp_otp`, and counsellor bank and PAN details. They can also change or delete rows. Simply having the app doesn't make this worse, because the URL is public anyway.
 2. **The OTP is checked on the phone.** A determined attacker who modifies the app could skip the check and act as any employee: see their bookings, book or cancel. The rules above stop ordinary misuse, but they aren't enforced by a server. The OTP is also stored as plain text in `emp_otp`, as required by the table API contract.
-3. **The SMS key is inside the app.** `EXPO_PUBLIC_SMS_URL_TEMPLATE` is compiled into the APK and can be pulled out of it, then used to send SMS on CecureUs credits.
+3. **SMS needs a server relay.** The mobile app has no release SMS relay configured. Direct gateway URLs are rejected in preview and production builds; local development must not use real account credentials.
 4. **Sign-in downloads all of `employee_list` (about 3 MB).** The API ignores filters, so this is unavoidable for now. It works, but it's slow on weak networks.
 
-### Fix: two PHP endpoints on the CecureUs server
-Adding these to the existing PHP code removes limits 2–4. The app already speaks this format, so you'd only need to set `EXPO_PUBLIC_BACKEND=api`.
+### Fix: two HTTPS endpoints on a CecureUs server
+Implement these on a server-side service (TypeScript/JavaScript is fine) to remove limits 2–4. The SMS credentials must remain on the server. Once deployed, set `EXPO_PUBLIC_BACKEND=api` and configure the HTTPS API base URL.
 
 ```
 POST /api/mobile/v1/auth/otp/request   {"mobile":"+919876543210"}

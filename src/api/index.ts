@@ -61,7 +61,6 @@ export function getApi(): Endpoints {
               sms: {
                 urlTemplate: env.smsUrlTemplate,
                 messageTemplate: env.smsMessage ?? DEFAULT_SMS_MESSAGE,
-                allowConsoleFallback: env.appEnv === 'development',
               },
             }).fetch
           : undefined),

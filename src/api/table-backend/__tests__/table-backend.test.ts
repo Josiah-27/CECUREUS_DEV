@@ -51,7 +51,7 @@ function booking(fields: Row): Row {
   };
 }
 
-function createWorld(opts: { sms?: string | null; consoleFallback?: boolean; postReturnsId?: boolean } = {}) {
+function createWorld(opts: { sms?: string | null; postReturnsId?: boolean } = {}) {
   const db: Record<string, Row[]> = {
     employee_list: [
       employee({}),
@@ -132,7 +132,6 @@ function createWorld(opts: { sms?: string | null; consoleFallback?: boolean; pos
       sms: {
         urlTemplate: opts.sms === undefined ? SMS : opts.sms,
         messageTemplate: DEFAULT_SMS_MESSAGE,
-        allowConsoleFallback: opts.consoleFallback ?? false,
       },
       fetchImpl: net,
       sessionStorage,
@@ -291,13 +290,12 @@ describe('sign in (employee_list OTP read and rotate)', () => {
     expect((await apiError(w.api.auth.requestOtp('+919876543210'))).code).toBe('SMS_NOT_CONFIGURED');
   });
 
-  it('prints the code to the console in development when no gateway is configured', async () => {
-    const info = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const w = createWorld({ sms: null, consoleFallback: true });
-    const req = await w.api.auth.requestOtp('+919876543210');
-    expect(info).toHaveBeenCalledWith(expect.stringContaining('482910'));
-    expect((await w.api.auth.verifyOtp(req.requestId, '482910')).user.id).toBe('101');
-    info.mockRestore();
+  it('does not print or accept an OTP when SMS is not configured', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const w = createWorld({ sms: null });
+    expect((await apiError(w.api.auth.requestOtp('+919876543210'))).code).toBe('SMS_NOT_CONFIGURED');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

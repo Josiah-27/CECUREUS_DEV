@@ -1,6 +1,6 @@
 # Security & Privacy Review — Phase 1
 
-Date: 2026-10-20. Scope: mobile app source in this repo + read-only observation of the public API.
+Date: 2026-12-05. Scope: mobile app source in this repo + read-only observation of the public API.
 
 ## Critical findings (backend)
 
@@ -20,11 +20,11 @@ were deliberately **not** requested.
 
 | Control | Status | Evidence |
 |---------|--------|----------|
-| No secrets in source or bundle | ✅ Verified | Source grep + scan of the exported Android Hermes bundle: no keys/passwords/DB/SMS strings. |
-| No MySQL / SMS connection from the client | ✅ Verified | Only HTTPS JSON API via `src/api/client.ts`. |
+| No hardcoded secrets in source | ✅ Verified | No real SMS credentials are committed. Any `EXPO_PUBLIC_*` value is public in the app bundle. |
+| SMS gateway access | ⚠️ Blocked for release | Direct gateway URL configuration is rejected in preview/production; a CecureUs HTTPS relay must hold credentials and send messages. |
 | HTTPS enforced | ✅ Verified | `src/config/env.ts` rejects non-HTTPS URLs except local mock servers in development (tested). |
 | Tokens in hardware-backed storage | ✅ | `expo-secure-store` (Android Keystore); excluded from Android backup (`configureAndroidBackup`). |
-| No OTP/token logging | ✅ | ESLint `no-console` (only warn/error allowed); no logging in auth paths. |
+| No OTP/token logging | ✅ | Missing SMS configuration fails closed; OTP values are not printed in auth paths. |
 | Response validation | ✅ Verified | zod schemas; unknown fields stripped — tested that leaked sensitive fields never reach app state. |
 | Server errors not leaked to users | ✅ Verified | `friendlyMessage` shows server text only for validation/conflict (tested). |
 | 401 handling | ✅ Verified | Global sign-out + "session expired" message (tested). |

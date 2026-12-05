@@ -13,7 +13,7 @@ function setup(data: unknown) {
 describe('SMS Integra', () => {
   const TEMPLATE =
     'https://www.smsintegra.com/api/smsapi.aspx?uid=U&pwd=P&mobile={mobile91}&msg={message}&sid=S&type=0&dtTimeNow={date}&entityid=E&tempid=T';
-  const config = { urlTemplate: TEMPLATE, messageTemplate: 'Code {otp}.', allowConsoleFallback: false };
+  const config = { urlTemplate: TEMPLATE, messageTemplate: 'Code {otp}.' };
 
   it('fills the SMS Integra URL', () => {
     const url = new URL(buildSmsUrl(TEMPLATE, '+919876543210', '123456', 'Code {otp}.', Date.UTC(2026, 10, 14, 3, 0, 5)));

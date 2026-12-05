@@ -1,12 +1,12 @@
 # Backend Blockers & Open Questions
 
-> **Update 2026-11-01:** The app now runs on the CecureUs table API (`/api/{table}`), using
+> **Update 2026-12-05:** The app now runs on the CecureUs table API (`/api/{table}`), using
 > `employee_list`, `doctor_list` and `booking_appointment`. New people sign up in the app (SMS code, then the app adds them to `employee_list`) and the team is told on WhatsApp.
-> Sign-in is by mobile number and SMS OTP, with SMS Integra as a placeholder until the key arrives.
+> Sign-in is by mobile number and SMS OTP. Release SMS is blocked until a CecureUs HTTPS relay is available; do not place SMSIntegra credentials in the app.
 > Details, limits and the remaining asks are in [docs/TABLE_BACKEND.md](docs/TABLE_BACKEND.md).
 > The email/password sign-up described below (B-02, B-17) has been replaced.
 
-Last updated: 2026-10-20. The app is implemented and tested against the **proposed** contract in
+Last updated: 2026-12-05. The app is implemented and tested against the **proposed** contract in
 `docs/API_CONTRACT.md` using a deterministic mock server. **No feature below has been tested against a
 real CecureUs backend.** Mock-tested ≠ production-ready.
 
@@ -74,7 +74,7 @@ real CecureUs backend.** Mock-tested ≠ production-ready.
   How are Zoom meetings created — synchronously on booking or later?
 
 ### B-07 — Booking SMS
-- **Question:** Please confirm the SMS Integra HTTPS API, sender ID and DLT-approved template text for the booking
+- **Question:** Please provide a CecureUs HTTPS SMS relay, sender ID and DLT-approved template text for the booking
   alert to +91 7200500221. Should the user or counsellor also receive an SMS? **The SMS credentials previously
   shared must be rotated** and kept only on the server; the plain-HTTP SMS URL must not be used from the app.
 
