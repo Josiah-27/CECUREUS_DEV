@@ -56,12 +56,10 @@ Numbers that are not in the table, or not active, never get an SMS.
 - **Retries:** if the network drops after booking, the retry finds the same booking instead of creating a second one.
 - **Double booking:** if two people book the same slot at the same moment, the earlier row is kept and the later one is cancelled automatically. This is needed because the table has no transactions.
 
-### SMS Integra — release setup is blocked
-The supplied SMSIntegra URL uses plain HTTP and puts the account credentials in query parameters. Do not call it from the Android app: network traffic and every `EXPO_PUBLIC_*` value can be inspected, and the credentials could be used to send messages on the account. The app now refuses a direct SMS gateway URL in preview and production builds. It also fails closed when SMS is not configured; it no longer prints OTPs to the Metro console.
+### SMS Integra (staging app-side flow)
+The app formats the supplied SMSIntegra request using the stored employee OTP, the mobile number and the DLT message: `Use {otp} as one time password (OTP) to login to your CecureUs EAP portal. Valid for 10 minutes.` It checks both HTTP status and provider reply text. Use the HTTPS endpoint and configure its URL through `EXPO_PUBLIC_SMS_URL_TEMPLATE` for the production/preview build. Do not commit the actual values to Git.
 
-The DLT message text to use on the server is: `Use {otp} as one time password (OTP) to login to your CecureUs EAP portal. Valid for 10 minutes.` The sender ID, entity ID and template ID belong in server-side environment variables only. Do not commit them or add them to `.env` / EAS public variables.
-
-To enable release OTP SMS, CecureUs must provide an HTTPS server-side relay that keeps the SMSIntegra credentials private, enforces per-number and per-device rate limits, and reports provider rejection as a failure. The app currently has no such relay URL, so SMS OTP login and signup are intentionally unavailable in preview/production. Keep `EXPO_PUBLIC_SMS_URL_TEMPLATE` empty. Once the relay exists, configure the app to call it and send through SMSIntegra from that server.
+This intentionally keeps the gateway credentials in the client bundle for the staging review requested by the app owner. HTTPS encrypts traffic in transit, but SDK packaging does not make credentials secret: an APK user can recover them. Limit the account and credits, watch its sending reports, and rotate credentials after testing. Do not reuse these credentials for a live production account.
 
 ## Protections built into the app
 
@@ -101,7 +99,7 @@ These come from using a public table API directly from the app. **No app code ca
 
 1. **The table API has no login.** Anyone who has the URL can read all employee rows, including `emp_password` and `emp_otp`, and counsellor bank and PAN details. They can also change or delete rows. Simply having the app doesn't make this worse, because the URL is public anyway.
 2. **The OTP is checked on the phone.** A determined attacker who modifies the app could skip the check and act as any employee: see their bookings, book or cancel. The rules above stop ordinary misuse, but they aren't enforced by a server. The OTP is also stored as plain text in `emp_otp`, as required by the table API contract.
-3. **SMS needs a server relay.** The mobile app has no release SMS relay configured. Direct gateway URLs are rejected in preview and production builds; local development must not use real account credentials.
+3. **SMS credentials are app-side for staging.** A determined user can recover the gateway URL and credentials from the APK. The app uses HTTPS, but this does not prevent extraction. A server relay is still required before real production use.
 4. **Sign-in downloads all of `employee_list` (about 3 MB).** The API ignores filters, so this is unavoidable for now. It works, but it's slow on weak networks.
 
 ### Fix: two HTTPS endpoints on a CecureUs server

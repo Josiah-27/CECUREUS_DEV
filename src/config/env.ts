@@ -85,11 +85,6 @@ export function parseEnv(raw: RawEnv): AppEnv {
     backend === 'table' && !demoMode ? validateUrl('EXPO_PUBLIC_TABLE_API_URL', raw.EXPO_PUBLIC_TABLE_API_URL, appEnv) : null;
   const smsTemplate = raw.EXPO_PUBLIC_SMS_URL_TEMPLATE?.trim() || null;
   if (smsTemplate) {
-    if (appEnv !== 'development') {
-      throw new EnvError(
-        'Direct SMS gateway URLs cannot be configured in preview or production builds. Use a CecureUs HTTPS server relay; EXPO_PUBLIC values are visible in the app.',
-      );
-    }
     // Placeholders are not valid URL characters everywhere; check the URL with them filled in.
     validateUrl('EXPO_PUBLIC_SMS_URL_TEMPLATE', smsTemplate.replace(/\{(mobile91|mobile|message|otp|date)\}/g, '0'), appEnv);
   }

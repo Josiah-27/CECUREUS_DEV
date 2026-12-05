@@ -21,7 +21,7 @@ were deliberately **not** requested.
 | Control | Status | Evidence |
 |---------|--------|----------|
 | No hardcoded secrets in source | ✅ Verified | No real SMS credentials are committed. Any `EXPO_PUBLIC_*` value is public in the app bundle. |
-| SMS gateway access | ⚠️ Blocked for release | Direct gateway URL configuration is rejected in preview/production; a CecureUs HTTPS relay must hold credentials and send messages. |
+| SMS gateway access | ⚠️ Staging exception | The SMSIntegra HTTPS request is made from the app; credentials are recoverable from the bundle. Use a test account and rotate it; move sending server-side before production. |
 | HTTPS enforced | ✅ Verified | `src/config/env.ts` rejects non-HTTPS URLs except local mock servers in development (tested). |
 | Tokens in hardware-backed storage | ✅ | `expo-secure-store` (Android Keystore); excluded from Android backup (`configureAndroidBackup`). |
 | No OTP/token logging | ✅ | Missing SMS configuration fails closed; OTP values are not printed in auth paths. |

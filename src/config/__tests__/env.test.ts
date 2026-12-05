@@ -32,13 +32,17 @@ describe('parseEnv', () => {
     ).toThrow(/https/);
   });
 
-  it('rejects direct SMS gateway configuration in preview and production builds', () => {
+  it('allows an HTTPS SMS gateway template in a production app build', () => {
     const gateway = 'https://sms.example.test/send?uid=public&pwd=public&mobile={mobile91}&msg={message}';
-    for (const appEnv of ['preview', 'production'] as const) {
-      expect(() =>
-        parseEnv({ ...base, EXPO_PUBLIC_APP_ENV: appEnv, EXPO_PUBLIC_SMS_URL_TEMPLATE: gateway }),
-      ).toThrow(/Direct SMS gateway URLs cannot be configured/);
-    }
+    const env = parseEnv({ ...base, EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_SMS_URL_TEMPLATE: gateway });
+    expect(env.smsUrlTemplate).toBe(gateway);
+  });
+
+  it('rejects an HTTP SMS gateway template for release builds', () => {
+    const gateway = 'http://sms.example.test/send?uid=public&pwd=public&mobile={mobile91}&msg={message}';
+    expect(() =>
+      parseEnv({ ...base, EXPO_PUBLIC_APP_ENV: 'production', EXPO_PUBLIC_SMS_URL_TEMPLATE: gateway }),
+    ).toThrow(/must use https/);
   });
 
   it('allows http to a local mock server only in development', () => {

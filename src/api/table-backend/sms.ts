@@ -1,9 +1,9 @@
 /**
- * SMS URL formatter for local development only. Release apps must send OTPs through a CecureUs
- * HTTPS relay so SMSIntegra credentials stay on the server.
+ * SMS URL formatter for the configured gateway. EXPO_PUBLIC gateway values are bundled in the
+ * Android app; use a test account and rotate it before moving this integration to production.
  *
- * EXPO_PUBLIC_SMS_URL_TEMPLATE may be used only in local development, without real account
- * credentials. It is not a secure place for production gateway configuration.
+ * Use HTTPS. This transport protects credentials in transit but does not hide them from someone
+ * who extracts or instruments the app.
  * Supported URL placeholders:
  *   {mobile}    10-digit number, e.g. 9876543210
  *   {mobile91}  with country code, e.g. 919876543210
