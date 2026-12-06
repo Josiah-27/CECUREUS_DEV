@@ -3,10 +3,13 @@ import { useLocalSearchParams } from 'expo-router';
 import Bookmark from 'lucide-react-native/icons/bookmark';
 import CheckCircle2 from 'lucide-react-native/icons/circle-check';
 import Clock from 'lucide-react-native/icons/clock';
+import ExternalLink from 'lucide-react-native/icons/external-link';
 import Share2 from 'lucide-react-native/icons/share-2';
-import { Share, StyleSheet, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import type { Article } from '@/api/schemas';
+import { ArticleCard } from '@/components/article-card';
 import { AppText, Button, ErrorState, LoadingState, Screen } from '@/components/ui';
 import { useLocalCollection } from '@/hooks/use-local';
 import { useQuery } from '@/hooks/use-query';
@@ -14,6 +17,7 @@ import { useSavedArticles } from '@/hooks/use-saved-articles';
 import { readArticleStore } from '@/local/stores';
 import { htmlToParagraphs } from '@/lib/html';
 import { resolveMediaUrl } from '@/lib/media';
+import { listCuratedArticles } from '@/lib/curated-content';
 import { useApi } from '@/providers/api-provider';
 import { colors, radius, spacing } from '@/theme';
 
@@ -35,6 +39,16 @@ export default function ArticleScreen() {
   const paragraphs = htmlToParagraphs(a.contentHtml);
   const isRead = read.items.some((r) => r.id === a.id);
   const isSaved = saved.isSaved(a.id);
+  const related = listCuratedArticles({ category: a.category ?? undefined }).items.filter((item) => item.id !== a.id).slice(0, 4);
+
+  async function openSource() {
+    if (!a.sourceUrl || !/^https:\/\//i.test(a.sourceUrl)) return;
+    try {
+      await WebBrowser.openBrowserAsync(a.sourceUrl);
+    } catch {
+      Alert.alert('Link unavailable', 'Please try opening the source again later.');
+    }
+  }
 
   return (
     <Screen edges={['bottom']}>
@@ -74,6 +88,20 @@ export default function ArticleScreen() {
           <AppText color={colors.textMuted}>This article has no content yet.</AppText>
         )}
       </View>
+      {a.sourceTitle && a.sourceUrl ? (
+        <View style={styles.source}>
+          <AppText variant="caption" color={colors.textMuted}>
+            Further reading: {a.sourceTitle}
+          </AppText>
+          <Button
+            testID="article-source"
+            variant="outline"
+            label="Open original resource"
+            icon={<ExternalLink size={16} color={colors.primary} />}
+            onPress={() => void openSource()}
+          />
+        </View>
+      ) : null}
       <Button
         testID="mark-read"
         variant={isRead ? 'secondary' : 'primary'}
@@ -98,6 +126,22 @@ export default function ArticleScreen() {
           style={styles.flex}
         />
       </View>
+      {related.length ? (
+        <View style={styles.related}>
+          <AppText variant="subheading">Related articles</AppText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedRow}>
+            {related.map((item) => (
+              <ArticleCard
+                key={item.id}
+                article={item}
+                horizontal
+                saved={saved.isSaved(item.id)}
+                onToggleSave={() => void saved.toggle(item)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -109,7 +153,10 @@ const styles = StyleSheet.create({
   meta: { gap: spacing.xs },
   time: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   body: { gap: spacing.lg },
+  source: { gap: spacing.sm },
   paragraph: { fontSize: 16, lineHeight: 26 },
   row: { flexDirection: 'row', gap: spacing.sm },
+  related: { gap: spacing.md },
+  relatedRow: { gap: spacing.sm, paddingRight: spacing.lg },
   flex: { flex: 1 },
 });

@@ -54,6 +54,7 @@ export const WRITE_LIMITS = {
   cancel: { max: 10, windowMs: 3600 * 1000, message: 'You have cancelled several sessions in a short time. Please try again later.' },
   profile: { max: 10, windowMs: 3600 * 1000, message: 'You have changed your profile several times. Please try again later.' },
   signup: { max: 3, windowMs: 24 * 3600 * 1000, message: 'Too many accounts have been created from this device. Please try again tomorrow.' },
+  deactivation: { max: 3, windowMs: 24 * 3600 * 1000, message: 'Please try again tomorrow, or contact CecureUs for help.' },
   deletion: { max: 3, windowMs: 24 * 3600 * 1000, message: 'Please try again tomorrow, or contact CecureUs at connect@cecureus.com.' },
 } as const;
 type WriteKind = keyof typeof WRITE_LIMITS;
@@ -661,6 +662,15 @@ export function createTableBackend(opts: TableBackendOptions) {
       const updated = { ...user, ...patch };
       employeeCache.set(empId, { at: now(), row: updated });
       return ok(toUser(updated));
+    }
+    if (method === 'POST' && path === 'me/deactivate') {
+      const tooManyDeactivations = await writeBlocked('deactivation');
+      if (tooManyDeactivations) return tooManyDeactivations;
+      await recordWrite('deactivation');
+      await tables.update('employee_list', empId, { status: 'DeActive', updated_at: legacyTimestamp(now()) }, signal);
+      employeeCache.delete(empId);
+      await dropSessionsFor(empId);
+      return ok(null);
     }
     if (method === 'DELETE' && path === 'me') {
       // Deletion request: the account is switched off immediately; the team removes the data.

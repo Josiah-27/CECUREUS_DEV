@@ -365,6 +365,11 @@ export function createMockServer(opts: MockServerOptions = {}) {
       touch(user);
       return ok(toUser(user));
     }
+    if (method === 'POST' && path === 'me/deactivate') {
+      user.status = 'DeActive';
+      for (const [token, sess] of state.sessions) if (sess.empId === user.emp_id) state.sessions.delete(token);
+      return ok(null);
+    }
     if (method === 'DELETE' && path === 'me') {
       state.deletionRequests.push(user.emp_email);
       user.status = 'Cancel';

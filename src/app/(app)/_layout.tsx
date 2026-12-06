@@ -30,6 +30,7 @@ export default function AppLayout() {
       <Stack.Screen name="progress" options={{ title: 'My Progress' }} />
       <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy & Safety' }} />
+      <Stack.Screen name="deactivate-account" options={{ title: 'Deactivate Account' }} />
       <Stack.Screen name="delete-account" options={{ title: 'Delete Account' }} />
       <Stack.Screen name="talk-to-us" options={{ title: 'Emergency Support' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />

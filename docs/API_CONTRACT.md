@@ -119,6 +119,7 @@ Password reset is not part of Phase 1 (the app points users to support) — see 
 - `PATCH /me` — body `{ "firstName", "lastName" | null, "age": 18–100 | null }` → updated User
   (`emp_name`, `emp_lname`, `emp_age`). Email and mobile are verified at sign-up and are not editable here.
   Errors: `422 VALIDATION`, `422 INVALID_AGE`.
+- `POST /me/deactivate` — set the account status to `DeActive` and revoke all tokens. The account is disabled until CecureUs reactivates it; this is not a deletion request. Response `data`: `null`.
 - `DELETE /me` — account deletion request (Google Play requirement). Cancels future bookings, deletes or
   anonymises personal data per the privacy policy (`status='deleted'`), revokes all tokens. Response `data`: `null`.
 

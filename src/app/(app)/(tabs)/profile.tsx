@@ -180,6 +180,7 @@ export default function ProfileScreen() {
           <MenuItem Icon={Phone} label="Help & Support" href="/talk-to-us" />
           <MenuItem Icon={Shield} label="Privacy & Safety" href="/privacy" />
           <MenuItem Icon={FileText} label="Terms of Use" onPress={() => void WebBrowser.openBrowserAsync(env.termsUrl)} />
+          <MenuItem Icon={Shield} label="Deactivate Account" href="/deactivate-account" danger />
           <MenuItem Icon={Trash2} label="Delete Account" href="/delete-account" danger />
         </Card>
       </View>

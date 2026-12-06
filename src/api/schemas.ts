@@ -168,7 +168,16 @@ export const articleSummarySchema = z.object({
 });
 export type ArticleSummary = z.infer<typeof articleSummarySchema>;
 
-export const articleSchema = articleSummarySchema.extend({ contentHtml: z.string() });
+export const articleSchema = articleSummarySchema.extend({
+  contentHtml: z.string(),
+  sourceTitle: optionalText,
+  sourceUrl: z
+    .string()
+    .url()
+    .refine((value) => /^https:\/\//i.test(value), 'Source links must use HTTPS')
+    .nullish()
+    .transform((value) => value ?? null),
+});
 export type Article = z.infer<typeof articleSchema>;
 
 export const videoSchema = z.object({

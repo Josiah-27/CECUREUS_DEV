@@ -447,6 +447,34 @@ describe('profile (employee_list PUT)', () => {
     expect(w.db.employee_list[0].status).toBe('Cancel');
     expect((await apiError(w.api.profile.get())).kind).toBe('unauthorized');
   });
+
+  it('deactivates an account with DeActive and ends its session', async () => {
+    const w = createWorld();
+    await w.signIn();
+    await w.api.profile.deactivate();
+    expect(w.db.employee_list[0].status).toBe('DeActive');
+    expect(w.writes()).toContainEqual({
+      method: 'PUT',
+      path: 'employee_list/101',
+      body: { status: 'DeActive', updated_at: '25-10-2026 11:30:00 AM' },
+    });
+    expect((await apiError(w.api.profile.get())).kind).toBe('unauthorized');
+  });
+});
+
+describe('curated content fallback', () => {
+  it('serves related local articles, article details and vetted video links when tables are empty', async () => {
+    const w = createWorld();
+    await w.signIn();
+    const articles = await w.api.content.articles({ category: 'Stress' });
+    expect(articles.items.length).toBeGreaterThan(1);
+    expect(articles.items.every((item) => item.category === 'Stress')).toBe(true);
+    const article = await w.api.content.article('stress-notice-and-reset');
+    expect(article.sourceUrl).toMatch(/^https:\/\//);
+    const videos = await w.api.content.videos({});
+    expect(videos.items.length).toBeGreaterThan(1);
+    expect(videos.items.every((item) => new URL(item.videoUrl).hostname === 'www.youtube.com')).toBe(true);
+  });
 });
 
 describe('errors', () => {

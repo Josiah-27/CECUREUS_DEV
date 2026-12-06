@@ -5,6 +5,8 @@
 import { z } from 'zod';
 
 import type { ApiClient } from './client';
+import { ApiError } from './errors';
+import { getCuratedArticle, listCuratedArticles, listCuratedVideos } from '@/lib/curated-content';
 import {
   articleSchema,
   articleSummarySchema,
@@ -79,6 +81,7 @@ export function createEndpoints(client: ApiClient) {
       get: () => client.request('me', userSchema),
       update: (patch: { firstName: string; lastName: string | null; age: number | null }) =>
         client.request('me', userSchema, { method: 'PATCH', body: patch }),
+      deactivate: () => client.request('me/deactivate', okSchema, { method: 'POST' }),
       requestDeletion: () => client.request('me', okSchema, { method: 'DELETE' }),
     },
 
@@ -125,11 +128,23 @@ export function createEndpoints(client: ApiClient) {
     },
 
     content: {
-      articles: (params: { category?: string; search?: string; page?: number }) =>
-        client.request('articles', pageSchema(articleSummarySchema), { query: params }),
-      article: (id: string) => client.request(`articles/${encodeURIComponent(id)}`, articleSchema),
-      videos: (params: { category?: string; page?: number }) =>
-        client.request('videos', pageSchema(videoSchema), { query: params }),
+      articles: async (params: { category?: string; search?: string; page?: number }) => {
+        const result = await client.request('articles', pageSchema(articleSummarySchema), { query: params });
+        return result.items.length ? result : listCuratedArticles(params);
+      },
+      article: async (id: string) => {
+        try {
+          return await client.request(`articles/${encodeURIComponent(id)}`, articleSchema);
+        } catch (error) {
+          const curated = error instanceof ApiError && error.kind === 'not_found' ? getCuratedArticle(id) : null;
+          if (curated) return curated;
+          throw error;
+        }
+      },
+      videos: async (params: { category?: string; page?: number }) => {
+        const result = await client.request('videos', pageSchema(videoSchema), { query: params });
+        return result.items.length ? result : listCuratedVideos(params);
+      },
     },
 
     assessments: {

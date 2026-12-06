@@ -10,7 +10,7 @@ It is turned on with `EXPO_PUBLIC_BACKEND=table`. When the CecureUs server provi
 
 | Table | Read | Write |
 |---|---|---|
-| `employee_list` | Sign-in: finds the row whose `emp_mobile` matches and whose `status` is `Active`, then reads that row's `emp_otp`. Profile: `/employee_list/{emp_id}` | **POST** a `Pending` row with the sign-up OTP before sending the SMS. **PUT** `status = 'Active'` and rotate `emp_otp` after verification; profile edits and account deletion use partial PUTs too. |
+| `employee_list` | Sign-in: finds the row whose `emp_mobile` matches and whose `status` is `Active`, then reads that row's `emp_otp`. Profile: `/employee_list/{emp_id}` | **POST** a `Pending` row with the sign-up OTP before sending the SMS. **PUT** `status = 'Active'` and rotate `emp_otp` after verification; profile edits, deactivation and account deletion use partial PUTs too. |
 | `doctor_list` | Active counsellors. Only these columns reach the screen: name, city name, experience, `doc_category`, description and photo file name. | none |
 | `booking_appointment` | The user's own bookings (`customer_id = emp_id`), plus every counsellor's bookings so taken slots can be hidden | **POST** a new booking, in the same format the website uses. **PUT** `status = 'Cancel'`, `canceledby = 'User'` and `reason` when the user cancels. |
 | `doctor_category` | not used yet | none |
@@ -26,6 +26,7 @@ The new row has `status = Active`, the 10-digit `emp_mobile`, `emp_name`, `emp_l
 Rules:
 - A number that already has an active account is told to sign in instead.
 - A number the team has set to `DeActive` or `Cancel` can't sign up again.
+- The in-app **Deactivate Account** action sets `status = 'DeActive'`, revokes the person's sessions and signs them out. It does not request deletion of their records; reactivation requires CecureUs support.
 - Names and company are stripped of `<`, `>` and control characters before they are stored.
 - If the connection drops while the account is being created, entering the code again finishes the job without adding a second row.
 - The employee ID has no column in `employee_list`, so it is only in the WhatsApp message.
