@@ -40,6 +40,7 @@ export default function SignInScreen() {
       setMobile(phone.value);
       setOtp(request);
     } catch (e) {
+      console.log('[OTP ERROR]:', e);
       const message =
         e instanceof ApiError && e.kind === 'rate_limited' && e.retryAfterSeconds
           ? `Please wait ${e.retryAfterSeconds} seconds before requesting another code.`
