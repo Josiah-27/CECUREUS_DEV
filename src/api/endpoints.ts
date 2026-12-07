@@ -4,12 +4,9 @@
  */
 import { z } from 'zod';
 
-import type { ApiClient } from './client';
-import { ApiError } from './errors';
 import { getCuratedArticle, listCuratedArticles, listCuratedVideos } from '@/lib/curated-content';
+import type { ApiClient } from './client';
 import {
-  articleSchema,
-  articleSummarySchema,
   assessmentResultSchema,
   assessmentSchema,
   assessmentSummarySchema,
@@ -24,7 +21,7 @@ import {
   userSchema,
   videoSchema,
   type RegistrationRequest,
-  type SessionMode,
+  type SessionMode
 } from './schemas';
 
 export function createEndpoints(client: ApiClient) {
@@ -129,18 +126,13 @@ export function createEndpoints(client: ApiClient) {
 
     content: {
       articles: async (params: { category?: string; search?: string; page?: number }) => {
-        const result = await client.request('articles', pageSchema(articleSummarySchema), { query: params });
-        return result.items.length ? result : listCuratedArticles(params);
-      },
+  return listCuratedArticles(params);},
       article: async (id: string) => {
-        try {
-          return await client.request(`articles/${encodeURIComponent(id)}`, articleSchema);
-        } catch (error) {
-          const curated = error instanceof ApiError && error.kind === 'not_found' ? getCuratedArticle(id) : null;
-          if (curated) return curated;
-          throw error;
-        }
-      },
+     const article = getCuratedArticle(id);
+     if (!article) {
+      throw new Error('Article not found');}
+      return article;},
+      
       videos: async (params: { category?: string; page?: number }) => {
         const result = await client.request('videos', pageSchema(videoSchema), { query: params });
         return result.items.length ? result : listCuratedVideos(params);
