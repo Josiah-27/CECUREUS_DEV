@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: cecureus-eap-demo
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npx expo export --platform web
+    staticPublishPath: ./dist
+    envVars:
+      - key: CECUREUS_RENDER_DEMO
+        value: "true"
+      - key: EXPO_PUBLIC_APP_ENV
+        value: development
+      - key: EXPO_PUBLIC_DEMO_MODE
+        value: "true"
+      - key: EXPO_PUBLIC_BACKEND
+        value: api
+      - key: EXPO_PUBLIC_API_BASE_URL
+        value: http://localhost:4000/v1
+      - key: EXPO_PUBLIC_MEDIA_BASE_URL
+        value: https://eap.cecureus.com/uploads
+      - key: EXPO_PUBLIC_PRIVACY_POLICY_URL
+        value: https://cecureus.com/privacy-policy
+      - key: EXPO_PUBLIC_TERMS_URL
+        value: https://cecureus.com/terms
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
