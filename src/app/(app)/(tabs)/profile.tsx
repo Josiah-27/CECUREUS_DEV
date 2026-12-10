@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import type { LucideIcon } from 'lucide-react-native';
 import BadgeCheck from 'lucide-react-native/icons/badge-check';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import CalendarDays from 'lucide-react-native/icons/calendar-days';
@@ -12,7 +13,6 @@ import Phone from 'lucide-react-native/icons/phone';
 import Shield from 'lucide-react-native/icons/shield';
 import Trash2 from 'lucide-react-native/icons/trash';
 import User from 'lucide-react-native/icons/user';
-import type { LucideIcon } from 'lucide-react-native';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -23,8 +23,8 @@ import { getEnv } from '@/config/env';
 import { splitBookings } from '@/features/booking/split-bookings';
 import { useLocalCollection } from '@/hooks/use-local';
 import { useQuery } from '@/hooks/use-query';
-import { assessmentLogStore, goalStore, readArticleStore } from '@/local/stores';
 import { formatDateTime } from '@/lib/date';
+import { assessmentLogStore, goalStore, readArticleStore } from '@/local/stores';
 import { useApi } from '@/providers/api-provider';
 import { colors, fonts, radius, shadow, spacing } from '@/theme';
 
@@ -180,7 +180,6 @@ export default function ProfileScreen() {
           <MenuItem Icon={Phone} label="Help & Support" href="/talk-to-us" />
           <MenuItem Icon={Shield} label="Privacy & Safety" href="/privacy" />
           <MenuItem Icon={FileText} label="Terms of Use" onPress={() => void WebBrowser.openBrowserAsync(env.termsUrl)} />
-          <MenuItem Icon={Shield} label="Deactivate Account" href="/deactivate-account" danger />
           <MenuItem Icon={Trash2} label="Delete Account" href="/delete-account" danger />
         </Card>
       </View>
