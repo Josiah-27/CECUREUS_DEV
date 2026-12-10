@@ -49,12 +49,10 @@ export function CounsellorCard({ counsellor }: { counsellor: Counsellor }) {
           ) : null}
           {c.expertise.length ? (
             <View style={styles.tags}>
-              {c.expertise.slice(0, 4).map((e) => (
-                <Chip key={e} label={e} kind="tag" />
-              ))}
-              {c.expertise.length > 4 ? <Chip label={`+${c.expertise.length - 4}`} kind="tag" /> : null}
-            </View>
-          ) : null}
+              {c.expertise.slice(0, 2).map((e) => (<Chip key={e} label={e} kind="tag" />))}
+              {c.expertise.length > 2 ? (<Chip label={`+${c.expertise.length - 2} more`} kind="tag" />) : null}
+              </View>) : null}
+
           {c.languages.length ? (
             <AppText variant="micro" color={colors.textMuted}>
               🌐 {c.languages.join(', ')}
