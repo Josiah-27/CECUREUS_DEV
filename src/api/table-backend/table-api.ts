@@ -9,7 +9,7 @@
  */
 import type { Row } from './mapping';
 
-export type TableName = 'employee_list' | 'doctor_list' | 'doctor_category' | 'booking_appointment';
+export type TableName =| 'employee_list'| 'doctor_list'| 'doctor_category'| 'booking_appointment'| 'doctor_timelist';
 
 /**
  * The only tables the app may touch, with each table's primary key and the only columns that are
@@ -43,6 +43,49 @@ export const TABLES: Record<TableName, { key: string; columns: readonly string[]
       'book_id', 'customer_id', 'doc_id', 'doc_name', 'service_time', 'issuse_name', 'speaking_language',
       'connectoption', 'booknewdate', 'join_url', 'meating_timelist', 'meating_starttime', 'meating_endtime',
       'status', 'reason', 'canceledby',
+    ],
+  },
+    doctor_timelist: {
+    key: 'id',
+    columns: [
+      'id',
+      'doc_id',
+      'status',
+
+      'doc_mondayfirst_from',
+      'doc_mondayfirst_to',
+      'doc_mondaysecond_from',
+      'doc_mondaysecond_to',
+
+      'doc_tuesdayfirst_from',
+      'doc_tuesdayfirst_to',
+      'doc_tuesdaysecond_from',
+      'doc_tuesdaysecond_to',
+
+      'doc_wednesdayfirst_from',
+      'doc_wednesdayfirst_to',
+      'doc_wednesdaysecond_from',
+      'doc_wednesdaysecond_to',
+
+      'doc_thursdayfirst_from',
+      'doc_thursdayfirst_to',
+      'doc_thursdaysecond_from',
+      'doc_thursdaysecond_to',
+
+      'doc_fridayfirst_from',
+      'doc_fridayfirst_to',
+      'doc_fridaysecond_from',
+      'doc_fridaysecond_to',
+
+      'doc_saturdayfirst_from',
+      'doc_saturdayfirst_to',
+      'doc_saturdaysecond_from',
+      'doc_saturdaysecond_to',
+
+      'doc_sundayfirst_from',
+      'doc_sundayfirst_to',
+      'doc_sundaysecond_from',
+      'doc_sundaysecond_to',
     ],
   },
 };

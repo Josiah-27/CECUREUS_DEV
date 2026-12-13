@@ -35,7 +35,15 @@ import {
 } from './mapping';
 import { sendOtpSms, SmsError, type SmsConfig } from './sms';
 import { createTableApi, insertedId, TableApiError } from './table-api';
-import { addDaysYmd, isoToIst, istToIso, isYmd, IST_TIMEZONE, legacyTimestamp } from './time';
+import {
+  addDaysYmd,
+  isoToIst,
+  IST_TIMEZONE,
+  istToIso,
+  isYmd,
+  legacyTimestamp,
+  parseClock,
+} from './time';
 
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_RESEND_MS = 60 * 1000;
@@ -225,19 +233,42 @@ export function createTableBackend(opts: TableBackendOptions) {
 
   // ---- short read cache so screens don't re-download whole tables on every render ----
   const cache = new Map<string, { at: number; rows: Row[] }>();
-  async function cachedList(table: 'doctor_list' | 'booking_appointment', ttlMs: number, signal?: AbortSignal) {
-    const hit = cache.get(table);
-    if (hit && now() - hit.at < ttlMs) return hit.rows;
-    const rows = await tables.list(table, signal);
-    cache.set(table, { at: now(), rows });
-    return rows;
+  async function cachedList(
+  table: 'doctor_list' | 'booking_appointment' | 'doctor_timelist',
+  ttlMs: number,
+  signal?: AbortSignal,
+) {
+  const hit = cache.get(table);
+
+  if (hit && now() - hit.at < ttlMs) {
+    return hit.rows;
   }
-  const doctors = (signal?: AbortSignal) => cachedList('doctor_list', 5 * 60 * 1000, signal);
-  const bookingsCached = (signal?: AbortSignal) => cachedList('booking_appointment', 30 * 1000, signal);
-  async function bookingsFresh(signal?: AbortSignal) {
-    cache.delete('booking_appointment');
-    return bookingsCached(signal);
-  }
+
+  const rows = await tables.list(table, signal);
+
+  cache.set(table, { at: now(), rows });
+
+  return rows;
+}
+
+const doctors = (signal?: AbortSignal) =>
+  cachedList('doctor_list', 5 * 60 * 1000, signal);
+
+const bookingsCached = (signal?: AbortSignal) =>
+  cachedList('booking_appointment', 30 * 1000, signal);
+
+const doctorTimetables = (signal?: AbortSignal) =>
+  cachedList('doctor_timelist', 30 * 1000, signal);
+
+async function bookingsFresh(signal?: AbortSignal) {
+  cache.delete('booking_appointment');
+  return bookingsCached(signal);
+}
+
+async function doctorTimetablesFresh(signal?: AbortSignal) {
+  cache.delete('doctor_timelist');
+  return doctorTimetables(signal);
+}
   const employeeCache = new Map<string, { at: number; row: Row | null }>();
   async function employee(id: string, signal?: AbortSignal, fresh = false) {
     const hit = employeeCache.get(id);
@@ -508,59 +539,287 @@ export function createTableBackend(opts: TableBackendOptions) {
     }
     return { row, token };
   }
+  
+  type SlotWindow = {
+  start: number;
+  end: number;
+};
 
-  async function availableSlots(doctorId: string, from: string, to: string, signal?: AbortSignal) {
-    const booked = (await bookingsFresh(signal))
-      .filter((b) => str(b.doc_id) === doctorId && !isCancelledBooking(b))
-      .map((b) => ({ date: str(b.booknewdate), minutes: bookingMinutes(b) }))
-      .filter((b): b is { date: string; minutes: { start: number; end: number } } => !!b.minutes);
-    const earliest = now() + BOOKING_LEAD_MS;
-    const days: { date: string; slots: { start: string; end: string }[] }[] = [];
-    for (let i = 0, date = from; date <= to && i < MAX_AVAILABILITY_DAYS; i++, date = addDaysYmd(from, i)) {
-      const slots: { start: string; end: string }[] = [];
-      for (let h = hours.start; h < hours.end; h++) {
-        const slot = { start: h * 60, end: h * 60 + SLOT_MINUTES };
-        if (Date.parse(istToIso(date, slot.start)) <= earliest) continue;
-        if (booked.some((b) => b.date === date && overlaps(b.minutes, slot))) continue;
-        slots.push({ start: istToIso(date, slot.start), end: istToIso(date, slot.end) });
-      }
-      days.push({ date, slots });
+/**
+ * Reads the doctor's two configured time windows for a particular weekday.
+ * Times are stored in 12-hour format, e.g. "09:00 AM".
+ */
+function getDoctorWindows(
+  schedule: Row,
+  date: string,
+): { first: SlotWindow | null; second: SlotWindow | null } {
+  const days = [
+    'sunday',
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+  ];
+
+  const day = days[new Date(`${date}T00:00:00Z`).getUTCDay()];
+
+  const readWindow = (period: 'first' | 'second'): SlotWindow | null => {
+    const start = parseClock(str(schedule[`doc_${day}${period}_from`]));
+    const end = parseClock(str(schedule[`doc_${day}${period}_to`]));
+
+    // Ignore missing or invalid time ranges.
+    if (start === null || end === null || end <= start) {
+      return null;
     }
-    return days;
+
+    return { start, end };
+  };
+
+  return {
+    first: readWindow('first'),
+    second: readWindow('second'),
+  };
+}
+
+/**
+ * Generates consecutive 60-minute appointments inside a configured window.
+ * The appointment must finish before the window ends.
+ */
+function generateWindowSlots(window: SlotWindow | null): SlotWindow[] {
+  if (!window) return [];
+
+  const slots: SlotWindow[] = [];
+
+  for (
+    let start = window.start;
+    start + SLOT_MINUTES <= window.end;
+    start += SLOT_MINUTES
+  ) {
+    slots.push({
+      start,
+      end: start + SLOT_MINUTES,
+    });
   }
 
+  return slots;
+}
+  async function availableSlots(
+  doctorId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+) {
+  const [allBookings, allSchedules] = await Promise.all([
+    bookingsFresh(signal),
+    doctorTimetables(signal),
+  ]);
+
+  const schedule = allSchedules.find(
+    (row) =>
+      str(row.doc_id) === doctorId &&
+      str(row.status).toLowerCase() === 'active',
+  );
+
+  const earliest = now() + BOOKING_LEAD_MS;
+
+  const days: {
+    date: string;
+    slots: { start: string; end: string }[];
+  }[] = [];
+
+  for (
+    let i = 0, date = from;
+    date <= to && i < MAX_AVAILABILITY_DAYS;
+    i++, date = addDaysYmd(from, i)
+  ) {
+    const available: { start: string; end: string }[] = [];
+
+    if (!schedule) {
+      days.push({ date, slots: available });
+      continue;
+    }
+
+    const windows = getDoctorWindows(schedule, date);
+
+    const firstSlots = generateWindowSlots(windows.first);
+    const secondSlots = generateWindowSlots(windows.second);
+
+    const bookedIntervals = allBookings
+      .filter(
+        (booking) =>
+          str(booking.doc_id) === doctorId &&
+          str(booking.booknewdate) === date &&
+          !isCancelledBooking(booking),
+      )
+      .map(bookingMinutes)
+      .filter(
+        (minutes): minutes is { start: number; end: number } =>
+          !!minutes,
+      );
+
+    const isBooked = (slot: SlotWindow) =>
+      bookedIntervals.some((booking) => overlaps(booking, slot));
+
+    // The first window is fully booked only when every appointment
+    // generated inside it already has an active booking.
+    const firstWindowFull =
+      firstSlots.length === 0 || firstSlots.every(isBooked);
+
+    // Always offer unbooked first-window appointments.
+    const slotsToOffer = [
+      ...firstSlots,
+
+      // Only unlock the second window after the first is full.
+      ...(firstWindowFull ? secondSlots : []),
+    ];
+
+    for (const slot of slotsToOffer) {
+      if (isBooked(slot)) continue;
+
+      const startIso = istToIso(date, slot.start);
+      const endIso = istToIso(date, slot.end);
+
+      if (Date.parse(startIso) <= earliest) continue;
+
+      available.push({
+        start: startIso,
+        end: endIso,
+      });
+    }
+
+    days.push({
+      date,
+      slots: available,
+    });
+  }
+
+  return days;
+}
   async function createBooking(user: Row, body: Row, signal?: AbortSignal): Promise<Result> {
     const doctor = (await doctors(signal)).find((d) => str(d.doc_id) === str(body.counsellorId) && isActiveDoctor(d));
     if (!doctor) return fail(404, 'This counsellor is no longer available.', 'NOT_FOUND');
     const mode = str(body.mode);
     if (!['audio', 'video'].includes(mode)) return fail(422, 'Choose an audio or video session.', 'INVALID_MODE');
     const slot = isoToIst(str(body.slotStart));
-    if (
-      !slot ||
-      slot.minutes % SLOT_MINUTES !== 0 ||
-      slot.minutes < hours.start * 60 ||
-      slot.minutes >= hours.end * 60 ||
-      Date.parse(str(body.slotStart)) <= now() + BOOKING_LEAD_MS
-    ) {
-      return fail(409, 'This time slot is no longer available. Please choose another.', 'SLOT_UNAVAILABLE');
-    }
-    const minutes = { start: slot.minutes, end: slot.minutes + SLOT_MINUTES };
-    const customerId = str(user.emp_id);
-    const docId = str(doctor.doc_id);
-    const sameSlot = (b: Row) => {
-      const m = bookingMinutes(b);
-      return str(b.doc_id) === docId && str(b.booknewdate) === slot.ymd && !isCancelledBooking(b) && !!m && overlaps(m, minutes);
-    };
-    const mine = (b: Row) => sameSlot(b) && str(b.customer_id) === customerId;
 
-    const existing = await bookingsFresh(signal);
-    // A retry after a lost response finds the booking it already made instead of booking twice.
-    const replay = existing.find(mine);
-    if (replay) return ok(toBooking(replay, now()));
-    if (existing.some(sameSlot)) {
-      return fail(409, 'This time slot is no longer available. Please choose another.', 'SLOT_UNAVAILABLE');
-    }
+if (
+  !slot ||
+  Date.parse(str(body.slotStart)) <= now() + BOOKING_LEAD_MS
+) {
+  return fail(
+    409,
+    'This time slot is no longer available. Please choose another.',
+    'SLOT_UNAVAILABLE',
+  );
+}
 
+const minutes = {
+  start: slot.minutes,
+  end: slot.minutes + SLOT_MINUTES,
+};
+
+const customerId = str(user.emp_id);
+const docId = str(doctor.doc_id);
+
+const sameSlot = (b: Row) => {
+  const m = bookingMinutes(b);
+
+  return (
+    str(b.doc_id) === docId &&
+    str(b.booknewdate) === slot.ymd &&
+    !isCancelledBooking(b) &&
+    !!m &&
+    overlaps(m, minutes)
+  );
+};
+
+const mine = (b: Row) =>
+  sameSlot(b) && str(b.customer_id) === customerId;
+
+// Always get fresh booking information before accepting a booking.
+const existing = await bookingsFresh(signal);
+
+// A retry after a lost response should not create a duplicate.
+const replay = existing.find(mine);
+
+if (replay) {
+  return ok(toBooking(replay, now()));
+}
+
+// Fetch the latest doctor schedule.
+const schedules = await doctorTimetablesFresh(signal);
+
+const schedule = schedules.find(
+  (row) =>
+    str(row.doc_id) === docId &&
+    str(row.status).toLowerCase() === 'active',
+);
+
+if (!schedule) {
+  return fail(
+    409,
+    'This counsellor has no available schedule.',
+    'SLOT_UNAVAILABLE',
+  );
+}
+
+const windows = getDoctorWindows(schedule, slot.ymd);
+
+const firstSlots = generateWindowSlots(windows.first);
+const secondSlots = generateWindowSlots(windows.second);
+
+// Existing active bookings for this doctor on this date.
+const bookedIntervals = existing
+  .filter(
+    (booking) =>
+      str(booking.doc_id) === docId &&
+      str(booking.booknewdate) === slot.ymd &&
+      !isCancelledBooking(booking),
+  )
+  .map(bookingMinutes)
+  .filter(
+    (m): m is { start: number; end: number } => !!m,
+  );
+
+const isBooked = (candidate: SlotWindow) =>
+  bookedIntervals.some((booking) => overlaps(booking, candidate));
+
+// Check whether every appointment in the first window is occupied.
+const firstWindowFull =
+  firstSlots.length === 0 || firstSlots.every(isBooked);
+
+// Check whether the requested appointment belongs to either window.
+const isFirstWindowSlot = firstSlots.some(
+  (candidate) => candidate.start === slot.minutes,
+);
+
+const isSecondWindowSlot = secondSlots.some(
+  (candidate) => candidate.start === slot.minutes,
+);
+
+// First window is always allowed.
+// Second window is allowed only after the first is completely booked.
+if (
+  !isFirstWindowSlot &&
+  !(isSecondWindowSlot && firstWindowFull)
+) {
+  return fail(
+    409,
+    'This time slot is not currently available.',
+    'SLOT_UNAVAILABLE',
+  );
+}
+
+// Do not allow two customers to book the same appointment.
+if (existing.some(sameSlot)) {
+  return fail(
+    409,
+    'This time slot is no longer available. Please choose another.',
+    'SLOT_UNAVAILABLE',
+  );
+}
     const tooManyBookings = await writeBlocked('booking');
     if (tooManyBookings) return tooManyBookings;
     const issue = cleanText(body.issueId, 100) || null;
