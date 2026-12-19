@@ -33,7 +33,12 @@ import {
   toUser,
   type Row,
 } from './mapping';
-import { sendOtpSms, SmsError, type SmsConfig } from './sms';
+import {
+  sendOtpSms,
+  sendTextSms,
+  SmsError,
+  type SmsConfig,
+} from './sms';
 import { createTableApi, insertedId, TableApiError } from './table-api';
 import {
   addDaysYmd,
@@ -862,9 +867,59 @@ if (existing.some(sameSlot)) {
       cache.delete('booking_appointment');
       return fail(409, 'This time slot is no longer available. Please choose another.', 'SLOT_UNAVAILABLE');
     }
-    const booking = toBooking(created, now());
-    if (!booking) throw new TableApiError('Stored booking could not be read');
-    return ok(booking, 201);
+    
+const booking = toBooking(created, now());
+if (!booking) throw new TableApiError('Stored booking could not be read');
+
+// Send notifications only after the booking is successfully saved and verified.
+const doctorMobileRaw = await tables
+  .readDoctorMobile(docId)
+  .catch(() => null);
+
+const doctorMobile = doctorMobileRaw
+  ? normalizeDbMobile(doctorMobileRaw)
+  : null;
+
+const managerMobile = normalizeDbMobile('9940685042');
+
+const customerName = [
+  str(user.emp_name),
+  str(user.emp_lname),
+].filter(Boolean).join(' ');
+
+const doctorName = str(doctor.doc_name);
+const bookingDate = str(created.booknewdate);
+const bookingTime = str(created.meating_timelist);
+
+const doctorMessage =
+  `New appointment request received. Customer: ${customerName}. ` +
+  `Date: ${bookingDate}. Time: ${bookingTime}. ` +
+  `Please check your CecureUs EAP portal.`;
+
+const managerMessage =
+  `New appointment request. Doctor: ${doctorName}. ` +
+  `Date: ${bookingDate}. Time: ${bookingTime}. ` +
+  `Please check your CecureUs EAP portal.`;
+
+// SMS failure must not undo or invalidate a saved booking.
+const smsTasks: Promise<void>[] = [];
+
+if (doctorMobile) {
+  smsTasks.push(
+    sendTextSms(opts.sms, doctorMobile, doctorMessage, net),
+  );
+}
+
+if (managerMobile) {
+  smsTasks.push(
+    sendTextSms(opts.sms, managerMobile, managerMessage, net),
+  );
+}
+
+await Promise.allSettled(smsTasks);
+
+return ok(booking, 201);
+
   }
 
   async function route(

@@ -88,3 +88,58 @@ export async function sendOtpSms(
     throw new SmsError('SMS_FAILED', 'SMS gateway refused the message');
   }
 }
+
+/**
+ * Sends a plain notification SMS using the configured SMS Integra gateway.
+ * Temporarily reuses the existing OTP gateway URL and template ID.
+ */
+export async function sendTextSms(
+  config: SmsConfig,
+  mobileE164: string,
+  message: string,
+  fetchImpl: typeof fetch = (i, init) => globalThis.fetch(i, init),
+): Promise<void> {
+  if (!config.urlTemplate) {
+    throw new SmsError('SMS_NOT_CONFIGURED', 'SMS gateway is not configured');
+  }
+
+  const url = buildSmsUrl(
+    config.urlTemplate,
+    mobileE164,
+    '',
+    message,
+  );
+
+  const inBrowser = typeof document !== 'undefined';
+
+  let res: Response;
+
+  try {
+    res = await fetchImpl(
+      url,
+      inBrowser
+        ? {
+            method: 'GET',
+            mode: 'no-cors',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+          }
+        : { method: 'GET' },
+    );
+  } catch {
+    throw new SmsError('SMS_FAILED', 'SMS gateway unreachable');
+  }
+
+  if (res.type === 'opaque') return;
+
+  if (!res.ok) {
+    throw new SmsError('SMS_FAILED', `SMS gateway returned ${res.status}`);
+  }
+
+  const reply = (await res.text().catch(() => '')).trim().slice(0, 200);
+
+  if (gatewayRejected(reply)) {
+    throw new SmsError('SMS_FAILED', 'SMS gateway refused the message');
+  }
+}
+
