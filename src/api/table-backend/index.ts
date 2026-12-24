@@ -16,6 +16,12 @@ import { getRandomValues, randomUUID } from 'expo-crypto';
 
 import { readJson, writeJson } from '@/local/secure-json-store';
 
+
+
+import {
+  sendBookingEmail,
+  type BrevoConfig,
+} from './brevo';
 import {
   bookingMinutes,
   cleanText,
@@ -127,6 +133,7 @@ export type TableBackendOptions = {
   /** e.g. https://eap.cecureus.com/api */
   tableApiUrl: string;
   sms: SmsConfig;
+  brevo: BrevoConfig;
   /** Network for the table API and SMS gateway (defaults to global fetch). */
   fetchImpl?: typeof fetch;
   sessionStorage?: SessionStorage;
@@ -879,7 +886,9 @@ const doctorMobileRaw = await tables
 const doctorMobile = doctorMobileRaw
   ? normalizeDbMobile(doctorMobileRaw)
   : null;
-
+const doctorEmail = await tables
+  .readDoctorEmail(docId)
+  .catch(() => null);
 const managerMobile = normalizeDbMobile('9940685042');
 
 const customerName = [
@@ -916,7 +925,45 @@ if (managerMobile) {
   );
 }
 
-await Promise.allSettled(smsTasks);
+// Email notifications are best-effort.
+// A failed email must never invalidate a successful booking.
+const emailTasks: Promise<void>[] = [];
+
+if (doctorEmail) {
+  const issueName = str(created.issuse_name);
+  const meetingMode = str(created.connectoption);
+
+  const doctorEmailContent = [
+    `Hello ${doctorName},`,
+    '',
+    'A new counselling appointment has been booked.',
+    '',
+    `Patient: ${customerName}`,
+    `Date: ${bookingDate}`,
+    `Time: ${bookingTime}`,
+    `Issue category: ${issueName}`,
+    `Meeting mode: ${meetingMode}`,
+    '',
+    'Please check your CecureUs EAP portal for the appointment details.',
+  ].join('\n');
+
+  emailTasks.push(
+    sendBookingEmail(
+      opts.brevo,
+      {
+        to: doctorEmail,
+        subject: 'New Counselling Appointment - CECUREUS',
+        text: doctorEmailContent,
+      },
+      net,
+    ),
+  );
+}
+
+await Promise.allSettled([
+  ...smsTasks,
+  ...emailTasks,
+]);
 
 return ok(booking, 201);
 

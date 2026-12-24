@@ -59,9 +59,14 @@ export function getApi(): Endpoints {
               baseUrl: env.apiBaseUrl,
               tableApiUrl: env.tableApiUrl,
               sms: {
-                urlTemplate: env.smsUrlTemplate,
-                messageTemplate: env.smsMessage ?? DEFAULT_SMS_MESSAGE,
-              },
+  urlTemplate: env.smsUrlTemplate,
+  messageTemplate: env.smsMessage ?? DEFAULT_SMS_MESSAGE,
+},
+brevo: {
+  apiKey: env.brevoApiKey,
+  senderEmail: env.brevoSenderEmail,
+  senderName: 'CECUREUS',
+},
             }).fetch
           : undefined),
       getAccessToken: () => sessionStore.getToken(),
@@ -72,5 +77,6 @@ export function getApi(): Endpoints {
   return instance;
 }
 
-export { ApiError, friendlyMessage } from './errors';
 export type { Endpoints } from './endpoints';
+export { ApiError, friendlyMessage } from './errors';
+

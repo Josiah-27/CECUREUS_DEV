@@ -8,9 +8,12 @@
 
 export type AppEnv = {
   apiBaseUrl: string;
+  brevoSenderEmail: string;
   mediaBaseUrl: string;
   privacyPolicyUrl: string;
   termsUrl: string;
+  resendApiKey: string | null;
+  brevoApiKey: string | null;
   appEnv: 'development' | 'preview' | 'production';
   /** Development only: the app talks to a built-in fake backend instead of the network. */
   demoMode: boolean;
@@ -35,8 +38,11 @@ export class EnvError extends Error {
 }
 
 type RawEnv = {
+  EXPO_PUBLIC_BREVO_SENDER_EMAIL?: string;
+  EXPO_PUBLIC_BREVO_API_KEY?: string;
   EXPO_PUBLIC_API_BASE_URL?: string;
   EXPO_PUBLIC_MEDIA_BASE_URL?: string;
+  EXPO_PUBLIC_RESEND_API_KEY?: string;
   EXPO_PUBLIC_PRIVACY_POLICY_URL?: string;
   EXPO_PUBLIC_TERMS_URL?: string;
   EXPO_PUBLIC_APP_ENV?: string;
@@ -96,6 +102,10 @@ export function parseEnv(raw: RawEnv): AppEnv {
     appEnv,
     demoMode,
     backend,
+    brevoSenderEmail:
+    raw.EXPO_PUBLIC_BREVO_SENDER_EMAIL?.trim() || '',
+    brevoApiKey: raw.EXPO_PUBLIC_BREVO_API_KEY?.trim() || null,
+    resendApiKey: raw.EXPO_PUBLIC_RESEND_API_KEY?.trim() || null,
     tableApiUrl,
     smsUrlTemplate: smsTemplate,
     smsMessage,
@@ -126,7 +136,10 @@ let cached: AppEnv | null = null;
 export function getEnv(): AppEnv {
   if (!cached) {
     cached = parseEnv({
+      EXPO_PUBLIC_BREVO_SENDER_EMAIL:process.env.EXPO_PUBLIC_BREVO_SENDER_EMAIL,
+      EXPO_PUBLIC_BREVO_API_KEY: process.env.EXPO_PUBLIC_BREVO_API_KEY,
       EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
+      EXPO_PUBLIC_RESEND_API_KEY: process.env.EXPO_PUBLIC_RESEND_API_KEY,
       EXPO_PUBLIC_MEDIA_BASE_URL: process.env.EXPO_PUBLIC_MEDIA_BASE_URL,
       EXPO_PUBLIC_PRIVACY_POLICY_URL: process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL,
       EXPO_PUBLIC_TERMS_URL: process.env.EXPO_PUBLIC_TERMS_URL,

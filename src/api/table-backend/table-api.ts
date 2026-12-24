@@ -204,6 +204,33 @@ async readDoctorMobile(id: string): Promise<string | null> {
 
   return typeof mobile === 'string' ? mobile.trim() || null : null;
 },
+/** Reads a doctor's email privately for booking notifications. */
+async readDoctorEmail(id: string): Promise<string | null> {
+  if (!isRowId(id)) return null;
+
+  const obj = await call('GET', `doctor_list/${id}`, undefined);
+
+  const data = obj.data;
+  const rows = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object'
+      ? [data]
+      : [];
+
+  const doctor = rows.find(
+    (value): value is Row =>
+      !!value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      String((value as Row).doc_id) === id,
+  );
+
+  const email = doctor?.doc_email;
+
+  return typeof email === 'string'
+    ? email.trim() || null
+    : null;
+},
 
     /** Returns the raw response; the inserted id is read from it when the server includes one. */
     async create(table: TableName, row: Row, signal?: AbortSignal): Promise<Record<string, unknown>> {
