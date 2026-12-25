@@ -959,7 +959,50 @@ if (doctorEmail) {
     ),
   );
 }
+// Patient confirmation email
+const patientEmail = str(user.emp_email);
 
+if (patientEmail) {
+  const patientEmailContent = [
+    `Hello ${customerName},`,
+    '',
+    'Your counselling appointment has been successfully booked.',
+    '',
+    `Doctor: ${doctorName}`,
+    `Date: ${bookingDate}`,
+    `Time: ${bookingTime}`,
+    `Issue category: ${str(created.issuse_name)}`,
+    `Meeting mode: ${str(created.connectoption)}`,
+    '',
+    'Thank you for choosing CECUREUS.',
+  ].join('\n');
+
+  // Send confirmation to patient
+  emailTasks.push(
+    sendBookingEmail(
+      opts.brevo,
+      {
+        to: patientEmail,
+        subject: 'Appointment Confirmation - CECUREUS',
+        text: patientEmailContent,
+      },
+      net,
+    ),
+  );
+
+  // Send a copy to CECUREUS
+  emailTasks.push(
+    sendBookingEmail(
+      opts.brevo,
+      {
+        to: 'wellness@cecureus.com',
+        subject: 'New Appointment Booking - CECUREUS',
+        text: patientEmailContent,
+      },
+      net,
+    ),
+  );
+}
 await Promise.allSettled([
   ...smsTasks,
   ...emailTasks,
@@ -1107,6 +1150,93 @@ return ok(booking, 201);
         updated_at: legacyTimestamp(now()),
       };
       await tables.update('booking_appointment', str(row.book_id), patch, signal);
+      // Cancellation email notifications are best-effort.
+const cancellationEmailTasks: Promise<void>[] = [];
+
+const doctorEmail = await tables
+  .readDoctorEmail(str(row.doc_id))
+  .catch(() => null);
+
+const patientEmail = str(user.emp_email);
+
+const customerName = [
+  str(user.emp_name),
+  str(user.emp_lname),
+].filter(Boolean).join(' ');
+
+const doctorName = str(row.doc_name);
+const bookingDate = str(row.booknewdate);
+const bookingTime = str(row.meating_timelist);
+const cancellationReason = str(patch.reason) || 'Not provided';
+
+const cancellationContent = [
+  `Hello ${customerName},`,
+  '',
+  'Your counselling appointment has been cancelled.',
+  '',
+  `Doctor: ${doctorName}`,
+  `Date: ${bookingDate}`,
+  `Time: ${bookingTime}`,
+  `Reason: ${cancellationReason}`,
+  '',
+  'Thank you,',
+  'CECUREUS',
+].join('\n');
+
+// 1. Notify doctor
+if (doctorEmail) {
+  cancellationEmailTasks.push(
+    sendBookingEmail(
+      opts.brevo,
+      {
+        to: doctorEmail,
+        subject: 'Appointment Cancelled - CECUREUS',
+        text: [
+          `Hello ${doctorName},`,
+          '',
+          'A counselling appointment has been cancelled.',
+          '',
+          `Patient: ${customerName}`,
+          `Date: ${bookingDate}`,
+          `Time: ${bookingTime}`,
+          `Reason: ${cancellationReason}`,
+        ].join('\n'),
+      },
+      net,
+    ),
+  );
+}
+
+// 2. Notify patient
+if (patientEmail) {
+  cancellationEmailTasks.push(
+    sendBookingEmail(
+      opts.brevo,
+      {
+        to: patientEmail,
+        subject: 'Appointment Cancellation Confirmation - CECUREUS',
+        text: cancellationContent,
+      },
+      net,
+    ),
+  );
+}
+
+// 3. Notify CECUREUS
+cancellationEmailTasks.push(
+  sendBookingEmail(
+    opts.brevo,
+    {
+      to: 'wellness@cecureus.com',
+      subject: 'Appointment Cancellation Notice - CECUREUS',
+      text: cancellationContent,
+    },
+    net,
+  ),
+);
+
+// Email failures must not undo a successful cancellation.
+await Promise.allSettled(cancellationEmailTasks);
       cache.delete('booking_appointment');
       return ok(toBooking({ ...row, ...patch }, now()));
     }

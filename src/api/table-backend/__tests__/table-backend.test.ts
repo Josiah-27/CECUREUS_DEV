@@ -2,7 +2,7 @@ import { createApiClient } from '@/api/client';
 import { createEndpoints } from '@/api/endpoints';
 import { ApiError } from '@/api/errors';
 
-import { createTableBackend, OTP_DEVICE_MAX_PER_DAY, OTP_DEVICE_MAX_PER_HOUR, OTP_WRONG_MAX, WRITE_LIMITS, type LimitStorage, OTP_MAX_ATTEMPTS, OTP_MAX_PER_HOUR, OTP_RESEND_MS, OTP_TTL_MS, type SessionStorage } from '..';
+import { createTableBackend, OTP_DEVICE_MAX_PER_DAY, OTP_DEVICE_MAX_PER_HOUR, OTP_MAX_ATTEMPTS, OTP_MAX_PER_HOUR, OTP_RESEND_MS, OTP_TTL_MS, OTP_WRONG_MAX, WRITE_LIMITS, type LimitStorage, type SessionStorage } from '..';
 import type { Row } from '../mapping';
 import { buildSmsUrl, DEFAULT_SMS_MESSAGE } from '../sms';
 import { istToIso, legacyTimestamp, parseClock, parseTimeRange } from '../time';
@@ -133,6 +133,11 @@ function createWorld(opts: { sms?: string | null; postReturnsId?: boolean } = {}
         urlTemplate: opts.sms === undefined ? SMS : opts.sms,
         messageTemplate: DEFAULT_SMS_MESSAGE,
       },
+      brevo: {
+  apiKey: null,
+  senderEmail: '',
+  senderName: 'CECUREUS',
+},
       fetchImpl: net,
       sessionStorage,
       limitStorage,
