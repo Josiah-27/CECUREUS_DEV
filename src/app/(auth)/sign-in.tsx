@@ -109,7 +109,7 @@ export default function SignInScreen() {
         <AppText variant="caption" color={colors.textMuted}>
           {error?.register
             ? 'This number is not registered yet. Create an account to get started.'
-            : 'Create an account as a corporate employee or an individual.'}
+            : ''}
         </AppText>
         <Button
           testID="go-register"
