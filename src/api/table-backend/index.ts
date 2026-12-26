@@ -895,7 +895,8 @@ const customerName = [
   str(user.emp_name),
   str(user.emp_lname),
 ].filter(Boolean).join(' ');
-
+const patientEmail = str(user.emp_email);
+const patientMobile = str(user.emp_mobile);
 const doctorName = str(doctor.doc_name);
 const bookingDate = str(created.booknewdate);
 const bookingTime = str(created.meating_timelist);
@@ -943,6 +944,9 @@ if (doctorEmail) {
     `Time: ${bookingTime}`,
     `Issue category: ${issueName}`,
     `Meeting mode: ${meetingMode}`,
+    `Contact_Info:`,
+    `Patient email: ${patientEmail}`,
+    `Patient phone: ${patientMobile}`,
     '',
     'Please check your CecureUs EAP portal for the appointment details.',
   ].join('\n');
@@ -960,7 +964,6 @@ if (doctorEmail) {
   );
 }
 // Patient confirmation email
-const patientEmail = str(user.emp_email);
 
 if (patientEmail) {
   const patientEmailContent = [
