@@ -1,3 +1,4 @@
+
 import { router } from 'expo-router';
 import Bell from 'lucide-react-native/icons/bell';
 import Menu from 'lucide-react-native/icons/menu';
@@ -9,9 +10,9 @@ import { colors, spacing } from '@/theme';
 import { AppMenu } from './app-menu';
 import { BrandLockup } from './brand';
 
-/** Top bar from the design: menu, CecureUs lockup, notifications. */
 export function TopNav() {
   const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <View style={styles.bar} testID="top-nav">
       <Pressable
@@ -24,7 +25,11 @@ export function TopNav() {
       >
         <Menu size={22} color={colors.textMuted} />
       </Pressable>
-      <BrandLockup />
+
+      <View style={styles.brandContainer}>
+        <BrandLockup />
+      </View>
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Notifications"
@@ -34,7 +39,11 @@ export function TopNav() {
       >
         <Bell size={22} color={colors.textMuted} />
       </Pressable>
-      <AppMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
+
+      <AppMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+      />
     </View>
   );
 }
@@ -43,12 +52,22 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     backgroundColor: colors.background,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,
   },
-  icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  icon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandContainer: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

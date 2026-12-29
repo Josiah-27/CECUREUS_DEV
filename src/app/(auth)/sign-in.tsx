@@ -40,13 +40,14 @@ export default function SignInScreen() {
       setMobile(phone.value);
       setOtp(request);
     } catch (e) {
-      console.log('[OTP ERROR]:', e);
-      const message =
-        e instanceof ApiError && e.kind === 'rate_limited' && e.retryAfterSeconds
-          ? `Please wait ${e.retryAfterSeconds} seconds before requesting another code.`
-          : friendlyMessage(e);
-      setError({ message, register: e instanceof ApiError && e.code === 'NOT_REGISTERED' });
-    } finally {
+  console.error('[OTP ERROR]:', e);
+  const message =
+    e instanceof ApiError && e.kind === 'rate_limited' && e.retryAfterSeconds
+      ? `Please wait ${e.retryAfterSeconds} seconds before requesting another code.`
+      : friendlyMessage(e);
+  setError({ message, register: e instanceof ApiError && e.code === 'NOT_REGISTERED' });
+  } 
+  finally {
       setSubmitting(false);
     }
   }

@@ -1,3 +1,4 @@
+
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,18 +12,17 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
+import { useResponsive } from '@/hooks/use-responsive';
 import { colors, spacing } from '@/theme';
 
 type Props = {
   children: ReactNode;
   scroll?: boolean;
-  /** Safe-area edges; screens under a navigation header should omit 'top'. */
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
   refreshing?: boolean;
   onRefresh?: () => void;
   footer?: ReactNode;
-  /** Rendered edge-to-edge above the scrolling content (e.g. the top nav bar). */
   header?: ReactNode;
   testID?: string;
 };
@@ -38,26 +38,59 @@ export function Screen({
   header,
   testID,
 }: Props) {
+  const { horizontalPadding, contentMaxWidth } = useResponsive();
+
+  const responsiveContentStyle: ViewStyle = {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: contentMaxWidth,
+    paddingHorizontal: horizontalPadding,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.xl,
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={edges} testID={testID}>
       {header}
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         {scroll ? (
           <ScrollView
             style={styles.flex}
-            contentContainerStyle={[styles.content, contentStyle]}
+            contentContainerStyle={[
+              responsiveContentStyle,
+              contentStyle,
+            ]}
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
             refreshControl={
               onRefresh ? (
-                <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+                <RefreshControl
+                  refreshing={!!refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.primary}
+                />
               ) : undefined
             }
           >
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.flex, styles.content, contentStyle]}>{children}</View>
+          <View
+            style={[
+              styles.flex,
+              responsiveContentStyle,
+              contentStyle,
+            ]}
+          >
+            {children}
+          </View>
         )}
+
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -65,9 +98,13 @@ export function Screen({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.screen },
-  flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxxl },
+  safe: {
+    flex: 1,
+    backgroundColor: colors.screen,
+  },
+  flex: {
+    flex: 1,
+  },
   footer: {
     padding: spacing.lg,
     borderTopWidth: 1,

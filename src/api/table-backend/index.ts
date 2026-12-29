@@ -191,7 +191,6 @@ export function createTableBackend(opts: TableBackendOptions) {
     return null;
   };
   const generateToken = opts.generateToken ?? (() => `${randomUUID()}${randomUUID()}`.replace(/-/g, ''));
-  const hours = opts.slotHours ?? DEFAULT_SLOT_HOURS;
   const storage = opts.sessionStorage ?? defaultSessionStorage();
   const limitStorage = opts.limitStorage ?? defaultLimitStorage();
   const net: typeof fetch = (i, init) => (opts.fetchImpl ?? globalThis.fetch)(i, init);
