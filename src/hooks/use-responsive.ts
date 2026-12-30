@@ -7,16 +7,28 @@ export function useResponsive() {
   const isSmallPhone = width < 360;
   const isPhone = width < 600;
   const isTablet = width >= 600;
+  const isLargeTablet = width >= 900;
 
-  const horizontalPadding = isSmallPhone ? 12 : isTablet ? 24 : 16;
+  const horizontalPadding = isSmallPhone
+    ? 12
+    : isPhone
+      ? 16
+      : isLargeTablet
+        ? 32
+        : 24;
 
-  const contentMaxWidth = isTablet ? 900 : undefined;
+  // Keep reading widths comfortable on tablets and larger displays.
+  const contentMaxWidth = isLargeTablet ? 960 : isTablet ? 760 : undefined;
 
-  const columns = isTablet
-    ? 3
-    : isSmallPhone || fontScale >= 1.3
-      ? 2
-      : 2;
+  // Larger accessibility text needs more room, not more columns.
+  const columns =
+    fontScale >= 1.3
+      ? 1
+      : isLargeTablet
+        ? 3
+        : isTablet
+          ? 2
+          : 2;
 
   return {
     width,
@@ -26,6 +38,7 @@ export function useResponsive() {
     isSmallPhone,
     isPhone,
     isTablet,
+    isLargeTablet,
     horizontalPadding,
     contentMaxWidth,
     columns,

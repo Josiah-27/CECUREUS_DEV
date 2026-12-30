@@ -1,7 +1,9 @@
-import ChevronRight from 'lucide-react-native/icons/chevron-right';
+
 import type { LucideIcon } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useResponsive } from '@/hooks/use-responsive';
 import { colors, fonts, radius, shadow, spacing } from '@/theme';
 
 import { AppText } from './ui';
@@ -16,25 +18,50 @@ type Props = {
   badge?: string;
 };
 
-/** Home feature card (white rounded card, tinted icon circle, chevron). */
-export function FeatureTile({ title, subtitle, Icon, tint, onPress, testID, badge }: Props) {
+export function FeatureTile({
+  title,
+  subtitle,
+  Icon,
+  tint,
+  onPress,
+  testID,
+  badge,
+}: Props) {
+  const { columns } = useResponsive();
+
+  const tileWidth = columns === 1 ? '100%' : columns === 2 ? '48%' : '31%';
+
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${subtitle}${badge ? `. ${badge}` : ''}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, shadow.card, pressed && { transform: [{ scale: 0.96 }] }]}
+      style={({ pressed }) => [
+        styles.tile,
+        { width: tileWidth },
+        shadow.card,
+        pressed && { transform: [{ scale: 0.98 }] },
+      ]}
     >
       <View style={styles.iconWrap}>
         <Icon size={24} color={tint} />
       </View>
+
       <AppText variant="label" align="center" style={styles.title}>
         {title}
       </AppText>
-      <AppText variant="micro" color={colors.textMuted} align="center" numberOfLines={3} style={styles.sub}>
-        {subtitle}
-      </AppText>
+
+      <AppText
+  variant="micro"
+  color={colors.textMuted}
+  align="center"
+  numberOfLines={3}
+  style={styles.sub}
+>
+  {subtitle}
+</AppText>
+
       {badge ? (
         <View style={styles.badge}>
           <AppText variant="micro" color={colors.primary}>
@@ -50,7 +77,6 @@ export function FeatureTile({ title, subtitle, Icon, tint, onPress, testID, badg
 
 const styles = StyleSheet.create({
   tile: {
-    width: '31.5%',
     alignItems: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.md,
@@ -69,7 +95,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.xxs,
   },
-  title: { fontFamily: fonts.bold },
-  sub: { fontFamily: fonts.regular },
-  badge: { backgroundColor: colors.tealLight, borderRadius: radius.pill, paddingHorizontal: spacing.sm },
+  title: {
+    fontFamily: fonts.bold,
+  },
+  sub: {
+    fontFamily: fonts.regular,
+  },
+  badge: {
+    backgroundColor: colors.tealLight,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+  },
 });
