@@ -92,8 +92,24 @@ const LANGUAGES = ['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam'
 
 type Session = { empId: string; expiresAt: number };
 /** Details of a sign-up that is waiting for its SMS code to be verified. */
-type Signup = { firstName: string; lastName: string; email: string; userType: 'corporate' | 'individual'; companyName: string };
-type PendingOtp = { empId: string | null; signup: Signup | null; mobile: string; code: string; issuedAt: number; attempts: number };
+/** Details of a registration waiting for both phone and email verification. */
+type Signup = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  userType: 'corporate' | 'individual';
+  companyName: string;
+};
+
+type PendingOtp = {
+  empId: string | null;
+  signup: Signup | null;
+  mobile: string;
+  code: string;
+  issuedAt: number;
+  attempts: number;
+  stage: 'phone' | 'email' | 'login';
+};
 const INACTIVE_MESSAGE = 'Your account is not active. Please contact CecureUs at connect@cecureus.com.';
 type Sessions = Record<string, Session>;
 
@@ -355,7 +371,14 @@ async function doctorTimetablesFresh(signal?: AbortSignal) {
     }
     for (const [id, o] of otps) if (o.mobile === mobile) otps.delete(id);
     const requestId = generateToken();
-    otps.set(requestId, { ...target, mobile, code, issuedAt: now(), attempts: 0 });
+    otps.set(requestId, {
+  ...target,
+  mobile,
+  code,
+  issuedAt: now(),
+  attempts: 0,
+  stage: target.signup ? 'phone' : 'login',
+});
     const l = await loadLimits();
     l.sms[mobile] = [...sent, now()];
     l.device = [...l.device, now()];
