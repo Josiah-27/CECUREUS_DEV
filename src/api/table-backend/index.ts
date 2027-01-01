@@ -20,7 +20,7 @@ import { readJson, writeJson } from '@/local/secure-json-store';
 
 import {
   sendBookingEmail,
-  type BrevoConfig,
+  type BrevoConfig
 } from './brevo';
 import {
   bookingMinutes,

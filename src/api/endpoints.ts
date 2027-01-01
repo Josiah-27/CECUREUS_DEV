@@ -27,52 +27,70 @@ import {
 export function createEndpoints(client: ApiClient) {
   return {
     auth: {
-      /** Sends a sign-in code by SMS to a registered, active mobile number (E.164). */
-      requestOtp: (mobile: string) =>
-        client.request('auth/otp/request', otpRequestSchema, {
-          method: 'POST',
-          auth: false,
-          body: { mobile },
-          // The table backend downloads employee_list to find the number; allow for slow networks.
-          timeoutMs: 30000,
-        }),
-      /**
-       * Starts a new account: sends a code by SMS to the number in the request. The account is
-       * created when that code is verified with verifyOtp, which also signs the person in.
-       */
-      register: (details: RegistrationRequest) =>
-        client.request('auth/register', otpRequestSchema, {
-          method: 'POST',
-          auth: false,
-          body: details,
-          timeoutMs: 30000,
-        }),
-      /** Checks the code and opens a session (creating the account first for a new sign-up). */
-      verifyOtp: (requestId: string, otp: string) =>
-        client.request('auth/otp/verify', authSessionSchema, {
-          method: 'POST',
-          auth: false,
-          body: { requestId, otp },
-          // A new sign-up re-reads employee_list and inserts a row; allow for slow networks.
-          timeoutMs: 45000,
-        }),
-      /** Request a server-generated SMS code for an existing account. */
-      loginOtp: {
-        request: (userId: string) =>
-          client.request('auth/login/otp/request', otpRequestSchema, {
-            method: 'POST',
-            auth: false,
-            body: { userId },
-          }),
-        verify: (requestId: string, otp: string) =>
-          client.request('auth/login/otp/verify', authSessionSchema, {
-            method: 'POST',
-            auth: false,
-            body: { requestId, otp },
-          }),
-      },
-      logout: () => client.request('auth/logout', okSchema, { method: 'POST' }),
-    },
+  /** Sends a sign-in code by SMS to a registered, active mobile number (E.164). */
+  requestOtp: (mobile: string) =>
+    client.request('auth/otp/request', otpRequestSchema, {
+      method: 'POST',
+      auth: false,
+      body: { mobile },
+      timeoutMs: 30000,
+    }),
+
+  /** Starts registration and sends the first verification code. */
+  register: (details: RegistrationRequest) =>
+    client.request('auth/register', otpRequestSchema, {
+      method: 'POST',
+      auth: false,
+      body: details,
+      timeoutMs: 45000,
+    }),
+
+  /** Verifies the phone OTP and initiates email OTP verification. */
+  verifySignupPhone: (requestId: string, otp: string) =>
+    client.request('auth/signup/phone/verify', otpRequestSchema, {
+      method: 'POST',
+      auth: false,
+      body: { requestId, otp },
+      timeoutMs: 45000,
+    }),
+
+  /** Verifies the email OTP and creates the authenticated session. */
+  verifySignupEmail: (requestId: string, otp: string) =>
+    client.request('auth/signup/email/verify', authSessionSchema, {
+      method: 'POST',
+      auth: false,
+      body: { requestId, otp },
+      timeoutMs: 45000,
+    }),
+
+  /** Existing OTP verification. Retained to avoid breaking existing callers. */
+  verifyOtp: (requestId: string, otp: string) =>
+    client.request('auth/otp/verify', authSessionSchema, {
+      method: 'POST',
+      auth: false,
+      body: { requestId, otp },
+      timeoutMs: 45000,
+    }),
+
+  /** Existing login OTP flow. */
+  loginOtp: {
+    request: (userId: string) =>
+      client.request('auth/login/otp/request', otpRequestSchema, {
+        method: 'POST',
+        auth: false,
+        body: { userId },
+      }),
+
+    verify: (requestId: string, otp: string) =>
+      client.request('auth/login/otp/verify', authSessionSchema, {
+        method: 'POST',
+        auth: false,
+        body: { requestId, otp },
+      }),
+  },
+
+  logout: () => client.request('auth/logout', okSchema, { method: 'POST' }),
+},
 
     profile: {
       get: () => client.request('me', userSchema),
